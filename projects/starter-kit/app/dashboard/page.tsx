@@ -1,6 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/server";
+import { ManageSubscriptionButton } from "./manage-subscription-button";
 import Link from "next/link";
 import { LayoutDashboard, Users, Settings } from "lucide-react";
 
@@ -10,7 +12,52 @@ const navLinks = [
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
-export default function DashboardPage() {
+const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing"]);
+
+type SubscriptionRow = {
+  status: string | null;
+  current_period_end: string | null;
+};
+
+function formatNextBillingDate(dateValue: string | null): string | null {
+  if (!dateValue) {
+    return null;
+  }
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(date);
+}
+
+export default async function DashboardPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  let subscription: SubscriptionRow | null = null;
+
+  if (user) {
+    const { data } = await supabase
+      .from("subscriptions")
+      .select("status, current_period_end")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    subscription = data;
+  }
+
+  const status = subscription?.status ?? null;
+  const hasActiveSubscription =
+    typeof status === "string" && ACTIVE_SUBSCRIPTION_STATUSES.has(status);
+  const nextBillingDate = formatNextBillingDate(
+    subscription?.current_period_end ?? null
+  );
+
   return (
     <div className="flex h-screen bg-background text-foreground font-sans">
       {/* Sidebar */}
@@ -58,6 +105,40 @@ export default function DashboardPage() {
               <p className="text-sm text-muted-foreground">
                 Your dashboard is ready. Start building your product.
               </p>
+              <div className="mt-6 border-t border-border pt-6">
+                {hasActiveSubscription ? (
+                  <div className="flex flex-col gap-3">
+                    <p className="text-sm font-medium text-primary">
+                      You are subscribed to Starter Kit Pro
+                    </p>
+                    <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+                      <p>
+                        Subscription status:{" "}
+                        <span className="font-medium text-foreground">{status}</span>
+                      </p>
+                      <p>
+                        Next billing date:{" "}
+                        <span className="font-medium text-foreground">
+                          {nextBillingDate ?? "Not available"}
+                        </span>
+                      </p>
+                    </div>
+                    <ManageSubscriptionButton />
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <p className="text-sm text-muted-foreground">
+                      You do not have an active subscription yet.
+                    </p>
+                    <Link
+                      href="/pricing"
+                      className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      Subscribe now on the pricing page
+                    </Link>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
         </main>

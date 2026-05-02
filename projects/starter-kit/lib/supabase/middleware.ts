@@ -34,8 +34,9 @@ export async function updateSession(request: NextRequest) {
 
   const isAuthRoute =
     pathname.startsWith("/auth") || pathname.startsWith("/api/auth")
+  const isStripeWebhookRoute = pathname === "/api/stripe/webhook"
 
-  if (!user && !isAuthRoute) {
+  if (!user && !isAuthRoute && !isStripeWebhookRoute) {
     const url = request.nextUrl.clone()
     url.pathname = "/auth/login"
     return NextResponse.redirect(url)

@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "backfill:subscriptions": "node --env-file=.env.local scripts/backfill-subscriptions.mjs",
+    "backfill:subscriptions:dry": "node --env-file=.env.local scripts/backfill-subscriptions.mjs --dry-run"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
